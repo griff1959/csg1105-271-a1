@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Analysis &amp; Wireshark Capture Lab</title>
+    <!-- Tailwind CSS CDN for clean, responsive developer/lab styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Font: Inter & JetBrains Mono for crisp UI and packet/JSON display -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Top Navigation / Lab Header -->
+    <header class="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                    <!-- Inline SVG Network Pulse Icon -->
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-8 4 16 3-8h4"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Network Analysis &amp; Wireshark Capture Lab</h1>
+                    <p class="text-xs text-slate-400">GitHub Pages Static Host &bull; Client/Server Traffic Generator</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <span id="capture-status-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Ready to Generate Traffic
+                </span>
+                <button id="btn-extra-traffic" class="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white transition shadow-sm shadow-indigo-900/40 cursor-pointer">
+                    Generate Additional HTTP Traffic
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Notification Banner (replaces alert/confirm) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Main Lab Workspace -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1 space-y-6">
+
+        <!-- Top Grid: Cookie Visit Counter + Live Lab Status & Traffic Log -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+            <!-- Section 3: Cookie Visit Counter (4 cols on desktop) -->
+            <section class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col justify-between shadow-lg">
+                <div>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5z"/>
+                            </svg>
+                            Browser Visit Cookie
+                        </h2>
+                        <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">document.cookie</span>
+                    </div>
+
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex items-center justify-between mb-4">
+                        <div>
+                            <p class="text-xs text-slate-400 mb-0.5">Total Visits (This Browser)</p>
+                            <p id="visit-count-display" class="text-3xl font-bold text-white font-mono">1</p>
+                        </div>
+                        <button id="btn-reset-cookie" class="px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 hover:border-rose-800/60 text-slate-300 border border-slate-700 transition cursor-pointer">
+                            Reset Cookie Counter
+                        </button>
+                    </div>
+
+                    <div class="mb-4">
+                        <p class="text-xs text-slate-400 mb-1.5">Raw <code class="font-mono text-indigo-300">document.cookie</code> String:</p>
+                        <div id="raw-cookie-display" class="font-mono text-xs bg-slate-950 border border-slate-800 rounded-lg p-3 text-emerald-300 break-all">
+                            Loading cookie...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Educational Note about GitHub Pages, Set-Cookie, and TLS -->
+                <div class="bg-indigo-950/30 border border-indigo-500/25 rounded-xl p-3.5 text-xs text-slate-300 leading-relaxed">
+                    <p class="font-semibold text-indigo-300 mb-1">Wireshark Lab Note: Cookies &amp; HTTPS</p>
+                    <p>
+                        Because GitHub Pages serves static files over <strong>HTTPS</strong>, this counter is set client-side via JavaScript (<code class="font-mono text-indigo-200">document.cookie</code>) with <code class="font-mono text-indigo-200">SameSite=Lax; path=/</code>. You will <strong>not</strong> see an HTTP <code class="font-mono text-indigo-200">Set-Cookie</code> response header from GitHub's server, and TLS encrypts HTTP headers/payloads in Wireshark unless <code class="font-mono text-indigo-200">SSLKEYLOGFILE</code> is configured in your browser.
+                    </p>
+                </div>
+            </section>
+
+            <!-- Compact Lab Status & Traffic Log Panel (8 cols on desktop) -->
+            <section class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col shadow-lg">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
+                    <div>
+                        <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10"/>
+                            </svg>
+                            Lab Status &amp; Traffic Log
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Correlate these timestamps and hostnames with your Wireshark DNS, TLS, and HTTP packets.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span id="request-count-badge" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">0 requests</span>
+                        <button id="btn-clear-log" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                            Clear Log
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollable Request Table -->
+                <div class="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/70 flex-1 max-h-64 overflow-y-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead class="bg-slate-900/95 sticky top-0 text-slate-400 uppercase tracking-wider text-[11px] border-b border-slate-800">
+                            <tr>
+                                <th class="py-2.5 px-3 font-medium">Timestamp</th>
+                                <th class="py-2.5 px-3 font-medium">Method</th>
+                                <th class="py-2.5 px-3 font-medium">Target Host / Endpoint</th>
+                                <th class="py-2.5 px-3 font-medium">Category</th>
+                                <th class="py-2.5 px-3 font-medium text-right">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="traffic-log-body" class="divide-y divide-slate-800/70 font-mono">
+                            <tr id="empty-log-row">
+                                <td colspan="5" class="py-6 text-center text-slate-500 font-sans">No logged requests yet. Interact with the lab controls below.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- Section 1: Online Data Access (Airport Information & Public APIs) -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+            <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5">
+                <div>
+                    <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/>
+                        </svg>
+                        1. Online Data Access: Airport Information &amp; Public APIs
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                        Fetch live airport coordinates and weather telemetry from CORS-friendly public APIs (<code class="font-mono text-indigo-300">api.open-meteo.com</code> &amp; <code class="font-mono text-indigo-300">aviationweather.gov</code>) to trigger DNS lookups, TLS handshakes, and JSON responses.
+                    </p>
+                </div>
+
+                <!-- Custom Airport Search Input -->
+                <form id="airport-search-form" class="flex items-center gap-2 w-full md:w-auto">
+                    <input
+                        id="airport-input"
+                        type="text"
+                        placeholder="IATA or ICAO (e.g. YPPH, LAX)"
+                        class="w-full md:w-60 px-3.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder-slate-500 font-mono uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                        maxlength="10"
+                        required
+                    />
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium transition shrink-0 cursor-pointer">
+                        Fetch
+                    </button>
+                </form>
+            </div>
+
+            <!-- Quick-Select Major Airport Buttons -->
+            <div class="flex flex-wrap items-center gap-2 mb-5">
+                <span class="text-xs font-medium text-slate-400 mr-1">Quick Select:</span>
+                <button data-airport="YPPH" class="airport-quick-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 hover:text-indigo-200 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    Perth (YPPH / PER)
+                </button>
+                <button data-airport="YSSY" class="airport-quick-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 hover:text-indigo-200 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    Sydney (YSSY / SYD)
+                </button>
+                <button data-airport="EGLL" class="airport-quick-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 hover:text-indigo-200 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    London Heathrow (EGLL / LHR)
+                </button>
+                <button data-airport="KJFK" class="airport-quick-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 hover:text-indigo-200 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    New York JFK (KJFK / JFK)
+                </button>
+                <button data-airport="RJTT" class="airport-quick-btn px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 hover:text-indigo-200 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    Tokyo Haneda (RJTT / HND)
+                </button>
+            </div>
+
+            <!-- Airport Data Result Card + Raw JSON Toggle -->
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 sm:p-5">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+                    <div>
+                        <h3 id="result-title" class="text-sm font-semibold text-white">No data fetched yet</h3>
+                        <p id="result-endpoint" class="text-xs font-mono text-slate-400 mt-0.5 break-all">Select an airport above or click "Generate Additional HTTP Traffic"</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button id="btn-toggle-json" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                            Show Raw JSON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Parsed Display Grid -->
+                <div id="parsed-data-container" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+                        <p class="text-[11px] text-slate-400 uppercase tracking-wider">Airport / Source</p>
+                        <p class="text-slate-300 font-mono mt-1">—</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+                        <p class="text-[11px] text-slate-400 uppercase tracking-wider">Temperature</p>
+                        <p class="text-slate-300 font-mono mt-1">—</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+                        <p class="text-[11px] text-slate-400 uppercase tracking-wider">Wind Speed / Dir</p>
+                        <p class="text-slate-300 font-mono mt-1">—</p>
+                    </div>
+                    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+                        <p class="text-[11px] text-slate-400 uppercase tracking-wider">Coordinates</p>
+                        <p class="text-slate-300 font-mono mt-1">—</p>
+                    </div>
+                </div>
+
+                <!-- Raw JSON Viewer (Hidden by default) -->
+                <pre id="raw-json-container" class="hidden mt-4 p-4 rounded-lg bg-slate-900 border border-slate-800 text-xs font-mono text-emerald-300 overflow-x-auto max-h-72 overflow-y-auto"></pre>
+            </div>
+        </section>
+
+        <!-- Section 2: Random Images Gallery -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base font-semibold text-white flex items-center gap-2">
+                        <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+                            <circle cx="8.5" cy="8.5" r="1.5"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 15l-5-5L5 21"/>
+                        </svg>
+                        2. Dynamic Random Images (Cache-Busted GET Requests)
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                        Each image loads dynamically from <code class="font-mono text-indigo-300">picsum.photos</code> with a unique timestamp query parameter (<code class="font-mono text-indigo-300">?random=&lt;ts&gt;_&lt;i&gt;</code>) to bypass browser cache and appear in Wireshark.
+                    </p>
+                </div>
+                <button id="btn-reload-images" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-indigo-600/30 hover:border-indigo-500/50 text-slate-100 border border-slate-700 transition shrink-0 cursor-pointer flex items-center gap-2 self-start sm:self-auto">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    Reload Random Images
+                </button>
+            </div>
+
+            <!-- Responsive 4-Column Image Gallery -->
+            <div id="random-images-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Populated dynamically by JavaScript -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800 bg-slate-900/60 mt-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+            <p>Designed for Network Analysis &amp; Packet Capture Labs &bull; Host on GitHub Pages</p>
+            <p class="font-mono">Wireshark filter tip: <span class="text-slate-300">dns || tls.handshake.type == 1</span></p>
+        </div>
+    </footer>
+
+    <script>
+        /* =====================================================================
+           State & Configuration
+           ===================================================================== */
+        const COOKIE_NAME = 'wireshark_lab_visits';
+        const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year in seconds
+
+        // Known airport lookup table for reliable CORS-friendly Open-Meteo fallback
+        const AIRPORT_DIRECTORY = {
+            YPPH: { name: 'Perth Airport', icao: 'YPPH', iata: 'PER', country: 'Australia', lat: -31.9403, lon: 115.967 },
+            PER:  { name: 'Perth Airport', icao: 'YPPH', iata: 'PER', country: 'Australia', lat: -31.9403, lon: 115.967 },
+            YSSY: { name: 'Sydney Kingsford Smith', icao: 'YSSY', iata: 'SYD', country: 'Australia', lat: -33.9399, lon: 151.1753 },
+            SYD:  { name: 'Sydney Kingsford Smith', icao: 'YSSY', iata: 'SYD', country: 'Australia', lat: -33.9399, lon: 151.1753 },
+            EGLL: { name: 'London Heathrow Airport', icao: 'EGLL', iata: 'LHR', country: 'United Kingdom', lat: 51.47, lon: -0.4543 },
+            LHR:  { name: 'London Heathrow Airport', icao: 'EGLL', iata: 'LHR', country: 'United Kingdom', lat: 51.47, lon: -0.4543 },
+            KJFK: { name: 'John F. Kennedy Intl', icao: 'KJFK', iata: 'JFK', country: 'United States', lat: 40.6413, lon: -73.7781 },
+            JFK:  { name: 'John F. Kennedy Intl', icao: 'KJFK', iata: 'JFK', country: 'United States', lat: 40.6413, lon: -73.7781 },
+            RJTT: { name: 'Tokyo Haneda Airport', icao: 'RJTT', iata: 'HND', country: 'Japan', lat: 35.5494, lon: 139.7798 },
+            HND:  { name: 'Tokyo Haneda Airport', icao: 'RJTT', iata: 'HND', country: 'Japan', lat: 35.5494, lon: 139.7798 },
+            KLAX: { name: 'Los Angeles Intl', icao: 'KLAX', iata: 'LAX', country: 'United States', lat: 33.9416, lon: -118.4085 },
+            LAX:  { name: 'Los Angeles Intl', icao: 'KLAX', iata: 'LAX', country: 'United States', lat: 33.9416, lon: -118.4085 },
+            WSSS: { name: 'Singapore Changi', icao: 'WSSS', iata: 'SIN', country: 'Singapore', lat: 1.3644, lon: 103.9915 },
+            SIN:  { name: 'Singapore Changi', icao: 'WSSS', iata: 'SIN', country: 'Singapore', lat: 1.3644, lon: 103.9915 }
+        };
+
+        let trafficLogCount = 0;
+        let lastRawJson = null;
+
+        /* =====================================================================
+           UI Helpers (Toast notifications & Traffic Log)
+           ===================================================================== */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                info: 'bg-slate-900 border-indigo-500/50 text-indigo-200',
+                success: 'bg-slate-900 border-emerald-500/50 text-emerald-200',
+                error: 'bg-slate-900 border-rose-500/50 text-rose-200'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl border text-xs font-medium shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
+        }
+
+        function setStatusBadge(text, active = false) {
+            const badge = document.getElementById('capture-status-badge');
+            if (active) {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 border border-amber-500/40';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>${text}`;
+            } else {
+                badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>${text}`;
+            }
+        }
+
+        function logTraffic(method, url, category, status) {
+            const tbody = document.getElementById('traffic-log-body');
+            const emptyRow = document.getElementById('empty-log-row');
+            if (emptyRow) emptyRow.remove();
+
+            trafficLogCount++;
+            document.getElementById('request-count-badge').textContent =
+                `${trafficLogCount} ${trafficLogCount === 1 ? 'request' : 'requests'}`;
+
+            const now = new Date();
+            const timestamp = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+
+            // Shorten display URL to host + path + brief query
+            let shortTarget = url;
+            try {
+                const parsed = new URL(url);
+                shortTarget = parsed.host + parsed.pathname + (parsed.search.length > 26 ? parsed.search.slice(0, 26) + '…' : parsed.search);
+            } catch (e) { /* keep original string */ }
+
+            const statusStr = String(status);
+            const isOk = statusStr.startsWith('2') || statusStr === 'Loaded';
+            const statusClass = isOk
+                ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
+                : statusStr === 'Pending'
+                    ? 'text-amber-300 bg-amber-500/10 border-amber-500/20'
+                    : 'text-rose-400 bg-rose-500/10 border-rose-500/20';
+
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-900/80 transition';
+            tr.innerHTML = `
+                <td class="py-2 px-3 text-slate-400 whitespace-nowrap">${timestamp}</td>
+                <td class="py-2 px-3 whitespace-nowrap"><span class="text-indigo-300 font-semibold">${method}</span></td>
+                <td class="py-2 px-3 text-slate-200 max-w-xs truncate" title="${url}">${shortTarget}</td>
+                <td class="py-2 px-3 text-slate-400 whitespace-nowrap">${category}</td>
+                <td class="py-2 px-3 text-right whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded border text-[11px] ${statusClass}">${statusStr}</span>
+                </td>
+            `;
+            tbody.prepend(tr);
+            return tr;
+        }
+
+        /* =====================================================================
+           3. Persistent Cookie Visit Counter
+           ===================================================================== */
+        function getCookie(name) {
+            const cookies = document.cookie.split(';');
+            for (const c of cookies) {
+                const [key, ...valParts] = c.trim().split('=');
+                if (key === name) {
+                    return decodeURIComponent(valParts.join('='));
+                }
+            }
+            return null;
+        }
+
+        function setCookie(name, value, maxAgeSeconds) {
+            document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAgeSeconds}; path=/; SameSite=Lax`;
+        }
+
+        function updateCookieUI(count) {
+            document.getElementById('visit-count-display').textContent = count;
+            document.getElementById('raw-cookie-display').textContent = document.cookie || '(empty)';
+        }
+
+        function initVisitCookie() {
+            const currentVal = parseInt(getCookie(COOKIE_NAME), 10);
+            const nextCount = isNaN(currentVal) ? 1 : currentVal + 1;
+            setCookie(COOKIE_NAME, String(nextCount), COOKIE_MAX_AGE);
+            updateCookieUI(nextCount);
+        }
+
+        function resetVisitCookie() {
+            setCookie(COOKIE_NAME, '0', 0); // Expire immediately
+            updateCookieUI(0);
+            showToast('Cookie counter cleared. Refresh the page to start counting again.', 'info');
+        }
+
+        /* =====================================================================
+           1. Online Data Access: Airport Info & Extra HTTP Traffic
+           ===================================================================== */
+        function renderParsedCards(title, endpoint, cards, rawJson) {
+            lastRawJson = rawJson;
+            document.getElementById('result-title').textContent = title;
+            document.getElementById('result-endpoint').textContent = endpoint;
+
+            const container = document.getElementById('parsed-data-container');
+            container.innerHTML = cards.map(card => `
+                <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+                    <p class="text-[11px] text-slate-400 uppercase tracking-wider">${card.label}</p>
+                    <p class="text-white font-mono text-sm mt-1 break-words">${card.value}</p>
+                </div>
+            `).join('');
+
+            const rawContainer = document.getElementById('raw-json-container');
+            rawContainer.textContent = JSON.stringify(rawJson, null, 2);
+        }
+
+        async function fetchAirportData(rawCode) {
+            const code = rawCode.trim().toUpperCase();
+            if (!code) return;
+
+            setStatusBadge(`Fetching ${code}...`, true);
+            const info = AIRPORT_DIRECTORY[code];
+
+            try {
+                let lat, lon, displayName, codeLabel;
+
+                if (info) {
+                    lat = info.lat;
+                    lon = info.lon;
+                    displayName = `${info.name} (${info.country})`;
+                    codeLabel = `${info.icao} / ${info.iata}`;
+                } else {
+                    // Use Open-Meteo Geocoding API (CORS-friendly, no API key) for custom airport/city codes
+                    const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(code)}&count=1&language=en&format=json`;
+                    const geoRes = await fetch(geoUrl);
+                    logTraffic('GET', geoUrl, 'Geocoding API', geoRes.status);
+                    if (!geoRes.ok) throw new Error(`Geocoding HTTP ${geoRes.status}`);
+                    const geoData = await geoRes.json();
+
+                    if (!geoData.results || geoData.results.length === 0) {
+                        throw new Error(`No location found for "${code}". Try YPPH, YSSY, EGLL, KJFK, RJTT, or a city name.`);
+                    }
+                    const first = geoData.results[0];
+                    lat = first.latitude;
+                    lon = first.longitude;
+                    displayName = `${first.name}${first.country ? ', ' + first.country : ''}`;
+                    codeLabel = code;
+                }
+
+                // Fetch real-time weather/aviation telemetry from Open-Meteo
+                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,surface_pressure&timezone=auto`;
+                const weatherRes = await fetch(weatherUrl);
+                logTraffic('GET', weatherUrl, 'Airport Weather API', weatherRes.status);
+
+                if (!weatherRes.ok) throw new Error(`Weather API HTTP ${weatherRes.status}`);
+                const data = await weatherRes.json();
+                const current = data.current || {};
+
+                renderParsedCards(
+                    `${displayName} — Live Telemetry`,
+                    weatherUrl,
+                    [
+                        { label: 'Airport / Code', value: codeLabel },
+                        { label: 'Temperature', value: `${current.temperature_2m ?? '—'} °C` },
+                        { label: 'Wind Speed / Dir', value: `${current.wind_speed_10m ?? '—'} km/h @ ${current.wind_direction_10m ?? '—'}°` },
+                        { label: 'Coordinates', value: `${lat.toFixed(3)}, ${lon.toFixed(3)}` },
+                        { label: 'Surface Pressure', value: `${current.surface_pressure ?? '—'} hPa` },
+                        { label: 'Relative Humidity', value: `${current.relative_humidity_2m ?? '—'} %` },
+                        { label: 'Timezone', value: data.timezone || 'UTC' },
+                        { label: 'Observation Time', value: current.time || '—' }
+                    ],
+                    data
+                );
+
+                showToast(`Loaded live data for ${codeLabel}. Inspect packets in Wireshark!`, 'success');
+            } catch (err) {
+                logTraffic('GET', `Airport lookup: ${code}`, 'API Error', 'Failed');
+                showToast(err.message || 'Failed to fetch airport data.', 'error');
+            } finally {
+                setStatusBadge('Ready to Generate Traffic', false);
+            }
+        }
+
+        async function generateAdditionalTraffic() {
+            setStatusBadge('Generating HTTP Traffic...', true);
+            const randomPostId = Math.floor(Math.random() * 100) + 1;
+            const jsonPlaceholderUrl = `https://jsonplaceholder.typicode.com/posts/${randomPostId}`;
+            const ipifyUrl = `https://api.ipify.org?format=json`;
+
+            try {
+                const [ipRes, postRes] = await Promise.all([
+                    fetch(ipifyUrl).then(async r => {
+                        logTraffic('GET', ipifyUrl, 'Public IP Check', r.status);
+                        return r.json();
+                    }),
+                    fetch(jsonPlaceholderUrl).then(async r => {
+                        logTraffic('GET', jsonPlaceholderUrl, 'Sample JSON API', r.status);
+                        return r.json();
+                    })
+                ]);
+
+                renderParsedCards(
+                    'Additional HTTP Traffic Generated',
+                    `${ipifyUrl}  &  ${jsonPlaceholderUrl}`,
+                    [
+                        { label: 'Your Public IP', value: ipRes.ip || '—' },
+                        { label: 'Sample Post ID', value: `#${postRes.id ?? '—'}` },
+                        { label: 'Post Title', value: (postRes.title || '—').slice(0, 42) + (postRes.title?.length > 42 ? '…' : '') },
+                        { label: 'Hosts Contacted', value: 'api.ipify.org, jsonplaceholder' }
+                    ],
+                    { ipify: ipRes, jsonPlaceholder: postRes }
+                );
+
+                showToast('Generated 2 additional API requests for packet capture.', 'success');
+            } catch (err) {
+                logTraffic('GET', jsonPlaceholderUrl, 'Sample JSON API', 'Error');
+                showToast('Could not complete additional traffic request.', 'error');
+            } finally {
+                setStatusBadge('Ready to Generate Traffic', false);
+            }
+        }
+
+        /* =====================================================================
+           2. Random Images Gallery (Cache-Busted GET Requests)
+           ===================================================================== */
+        function loadRandomImages(count = 4) {
+            const grid = document.getElementById('random-images-grid');
+            grid.innerHTML = '';
+            const ts = Date.now();
+
+            for (let i = 1; i <= count; i++) {
+                const imgUrl = `https://picsum.photos/400/260?random=${ts}_${i}`;
+                const card = document.createElement('div');
+                card.className = 'bg-slate-950 border border-slate-800 rounded-xl overflow-hidden flex flex-col';
+
+                const imgWrap = document.createElement('div');
+                imgWrap.className = 'aspect-[400/260] w-full bg-slate-800/70 relative overflow-hidden';
+
+                const img = document.createElement('img');
+                img.src = imgUrl;
+                img.alt = `Random network capture image #${i}`;
+                img.className = 'w-full h-full object-cover transition-opacity duration-300 opacity-0';
+                img.loading = 'eager';
+
+                img.onload = () => {
+                    img.classList.remove('opacity-0');
+                    logTraffic('GET', imgUrl, `Image #${i}`, 'Loaded');
+                };
+
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = `https://placehold.co/400x260/1e293b/94a3b8?text=Image+${i}`;
+                    img.classList.remove('opacity-0');
+                    logTraffic('GET', imgUrl, `Image #${i}`, 'Fallback');
+                };
+
+                const caption = document.createElement('div');
+                caption.className = 'px-3 py-2 text-[11px] font-mono text-slate-400 flex items-center justify-between border-t border-slate-800';
+                caption.innerHTML = `<span>Image #${i}</span><span class="text-indigo-300">?random=${ts}_${i}</span>`;
+
+                imgWrap.appendChild(img);
+                card.appendChild(imgWrap);
+                card.appendChild(caption);
+                grid.appendChild(card);
+            }
+        }
+
+        /* =====================================================================
+           Event Listeners & Initialization
+           ===================================================================== */
+        document.addEventListener('DOMContentLoaded', () => {
+            // 1. Initialize Cookie Visit Counter
+            initVisitCookie();
+
+            // 2. Load Random Images on initial page load
+            loadRandomImages(4);
+
+            // Reset Cookie button
+            document.getElementById('btn-reset-cookie').addEventListener('click', resetVisitCookie);
+
+            // Clear Traffic Log button
+            document.getElementById('btn-clear-log').addEventListener('click', () => {
+                const tbody = document.getElementById('traffic-log-body');
+                tbody.innerHTML = `<tr id="empty-log-row"><td colspan="5" class="py-6 text-center text-slate-500 font-sans">Log cleared. Perform an action to record new requests.</td></tr>`;
+                trafficLogCount = 0;
+                document.getElementById('request-count-badge').textContent = '0 requests';
+            });
+
+            // Quick-select Airport buttons
+            document.querySelectorAll('.airport-quick-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const code = btn.getAttribute('data-airport');
+                    document.getElementById('airport-input').value = code;
+                    fetchAirportData(code);
+                });
+            });
+
+            // Custom Airport Search form
+            document.getElementById('airport-search-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const code = document.getElementById('airport-input').value;
+                fetchAirportData(code);
+            });
+
+            // Generate Additional HTTP Traffic button
+            document.getElementById('btn-extra-traffic').addEventListener('click', generateAdditionalTraffic);
+
+            // Toggle Raw JSON button
+            document.getElementById('btn-toggle-json').addEventListener('click', (e) => {
+                const rawEl = document.getElementById('raw-json-container');
+                const isHidden = rawEl.classList.contains('hidden');
+                if (isHidden) {
+                    if (!lastRawJson) {
+                        rawEl.textContent = '// Fetch airport data or additional traffic first to inspect raw JSON.';
+                    }
+                    rawEl.classList.remove('hidden');
+                    e.currentTarget.textContent = 'Hide Raw JSON';
+                } else {
+                    rawEl.classList.add('hidden');
+                    e.currentTarget.textContent = 'Show Raw JSON';
+                }
+            });
+
+            // Reload Random Images button
+            document.getElementById('btn-reload-images').addEventListener('click', () => {
+                loadRandomImages(4);
+                showToast('Requested 4 new random images with fresh cache-busting parameters.', 'info');
+            });
+        });
+    </script>
+</body>
+</html>

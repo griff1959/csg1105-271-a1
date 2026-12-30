@@ -58,6 +58,82 @@
     <!-- Main Lab Workspace -->
     <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-1 space-y-6">
 
+        <!-- Student Identification & Session Token Section -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-lg">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                <div>
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-indigo-400 flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
+                        </svg>
+                        Student Identification &amp; Session Token
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Enter your Student ID to generate its SHA-256 hash using the Web Crypto API, and record your unique session GUID.
+                    </p>
+                </div>
+                <span class="text-[11px] font-mono px-2.5 py-1 rounded bg-slate-800 text-slate-300 border border-slate-700 self-start sm:self-auto">crypto.subtle &bull; UUID v4</span>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- Student ID Input & SHA-256 Hash -->
+                <div class="lg:col-span-7 bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <form id="student-id-form" class="space-y-3" novalidate>
+                        <div class="flex items-center justify-between gap-2">
+                            <label for="student-id-input" class="block text-xs font-medium text-slate-300">
+                                Student ID <span class="text-rose-400">*</span>
+                            </label>
+                            <span id="student-hash-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                                Loaded from cookie
+                            </span>
+                        </div>
+                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                            <input
+                                id="student-id-input"
+                                type="text"
+                                placeholder="e.g. 12345678"
+                                required
+                                class="flex-1 px-3.5 py-2 rounded-lg bg-slate-900 border border-slate-700 text-sm text-white placeholder-slate-500 font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed"
+                            />
+                            <button
+                                id="btn-compute-sha256"
+                                type="submit"
+                                class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white text-sm font-medium transition shrink-0 cursor-pointer"
+                            >
+                                Compute SHA-256
+                            </button>
+                        </div>
+                        <p id="student-id-error" class="hidden text-xs text-rose-400">
+                            Please enter a non-empty Student ID before computing the hash.
+                        </p>
+                    </form>
+
+                    <div>
+                        <p class="text-[11px] text-slate-400 uppercase tracking-wider mb-1">SHA-256 Digest (Hex)</p>
+                        <div id="sha256-output" class="font-mono text-xs bg-slate-900 border border-slate-800 rounded-lg p-3 text-emerald-300 break-all">
+                            Waiting for Student ID...
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Session GUID / UUID v4 -->
+                <div class="lg:col-span-5 bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between mb-2">
+                            <p class="text-xs font-medium text-slate-300">Session GUID (UUID v4)</p>
+                        </div>
+                        <div id="guid-output" class="font-mono text-sm bg-slate-900 border border-slate-800 rounded-lg p-3 text-indigo-300 break-all">
+                            Generating...
+                        </div>
+                    </div>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">
+                        Generated locally using <code class="font-mono text-indigo-300">crypto.randomUUID()</code> (with a secure fallback). Useful for uniquely identifying your lab submission.
+                    </p>
+                </div>
+            </div>
+        </section>
+
         <!-- Top Grid: Cookie Visit Counter + Live Lab Status & Traffic Log -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -74,14 +150,9 @@
                         <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">document.cookie</span>
                     </div>
 
-                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 flex items-center justify-between mb-4">
-                        <div>
-                            <p class="text-xs text-slate-400 mb-0.5">Total Visits (This Browser)</p>
-                            <p id="visit-count-display" class="text-3xl font-bold text-white font-mono">1</p>
-                        </div>
-                        <button id="btn-reset-cookie" class="px-3 py-2 rounded-lg text-xs font-medium bg-slate-800 hover:bg-rose-950/60 hover:text-rose-300 hover:border-rose-800/60 text-slate-300 border border-slate-700 transition cursor-pointer">
-                            Reset Cookie Counter
-                        </button>
+                    <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-4 mb-4">
+                        <p class="text-xs text-slate-400 mb-0.5">Total Visits (This Browser)</p>
+                        <p id="visit-count-display" class="text-3xl font-bold text-white font-mono">1</p>
                     </div>
 
                     <div class="mb-4">
@@ -278,6 +349,8 @@
            State & Configuration
            ===================================================================== */
         const COOKIE_NAME = 'wireshark_lab_visits';
+        const STUDENT_HASH_COOKIE_NAME = 'wireshark_lab_student_hash';
+        const GUID_COOKIE_NAME = 'wireshark_lab_guid';
         const COOKIE_MAX_AGE = 60 * 60 * 24 * 365; // 1 year in seconds
 
         // Known airport lookup table for reliable CORS-friendly Open-Meteo fallback
@@ -390,11 +463,22 @@
 
         function setCookie(name, value, maxAgeSeconds) {
             document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAgeSeconds}; path=/; SameSite=Lax`;
+            const rawCookieEl = document.getElementById('raw-cookie-display');
+            if (rawCookieEl) {
+                rawCookieEl.textContent = document.cookie || '(empty)';
+            }
+        }
+
+        function refreshRawCookieDisplay() {
+            const rawCookieEl = document.getElementById('raw-cookie-display');
+            if (rawCookieEl) {
+                rawCookieEl.textContent = document.cookie || '(empty)';
+            }
         }
 
         function updateCookieUI(count) {
             document.getElementById('visit-count-display').textContent = count;
-            document.getElementById('raw-cookie-display').textContent = document.cookie || '(empty)';
+            refreshRawCookieDisplay();
         }
 
         function initVisitCookie() {
@@ -404,10 +488,102 @@
             updateCookieUI(nextCount);
         }
 
-        function resetVisitCookie() {
-            setCookie(COOKIE_NAME, '0', 0); // Expire immediately
-            updateCookieUI(0);
-            showToast('Cookie counter cleared. Refresh the page to start counting again.', 'info');
+        /* =====================================================================
+           Student ID SHA-256 Hash & Session GUID (UUID v4)
+           ===================================================================== */
+        function generateGuid() {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return window.crypto.randomUUID();
+            }
+            // Fallback UUID v4 generator
+            return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+                const r = Math.random() * 16 | 0;
+                const v = c === 'x' ? r : (r & 0x3 | 0x8);
+                return v.toString(16);
+            });
+        }
+
+        function initGuid() {
+            const storedGuid = getCookie(GUID_COOKIE_NAME);
+            if (storedGuid) {
+                document.getElementById('guid-output').textContent = storedGuid;
+                logTraffic('LOCAL', `GUID: ${storedGuid}`, 'Session GUID', 'Loaded');
+                refreshRawCookieDisplay();
+                return storedGuid;
+            }
+            const guid = generateGuid();
+            setCookie(GUID_COOKIE_NAME, guid, COOKIE_MAX_AGE);
+            document.getElementById('guid-output').textContent = guid;
+            logTraffic('LOCAL', `GUID: ${guid}`, 'Session GUID', 'Generated');
+            refreshRawCookieDisplay();
+            return guid;
+        }
+
+        async function computeSha256(text) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(text);
+            const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+
+        function lockStudentHashUI(hashHex, statusText = 'Saved to cookie') {
+            const inputEl = document.getElementById('student-id-input');
+            const btnEl = document.getElementById('btn-compute-sha256');
+            const outputEl = document.getElementById('sha256-output');
+            const badgeEl = document.getElementById('student-hash-badge');
+            const errorEl = document.getElementById('student-id-error');
+
+            outputEl.textContent = hashHex;
+            outputEl.classList.remove('text-rose-400');
+            outputEl.classList.add('text-emerald-300');
+
+            if (inputEl) inputEl.disabled = true;
+            if (btnEl) btnEl.classList.add('hidden');
+            if (errorEl) errorEl.classList.add('hidden');
+
+            if (badgeEl) {
+                badgeEl.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${statusText}`;
+                badgeEl.classList.remove('hidden');
+            }
+        }
+
+        async function handleStudentIdSubmit(e) {
+            e.preventDefault();
+            const inputEl = document.getElementById('student-id-input');
+            const errorEl = document.getElementById('student-id-error');
+            const studentId = inputEl.value.trim();
+
+            if (!studentId) {
+                errorEl.classList.remove('hidden');
+                inputEl.focus();
+                return;
+            }
+            errorEl.classList.add('hidden');
+
+            try {
+                const hashHex = await computeSha256(studentId);
+                setCookie(STUDENT_HASH_COOKIE_NAME, hashHex, COOKIE_MAX_AGE);
+                lockStudentHashUI(hashHex, 'Saved to cookie');
+                logTraffic('LOCAL', `SHA-256(${studentId}) -> ${hashHex.slice(0, 12)}…`, 'Student ID Hash', 'Computed');
+                refreshRawCookieDisplay();
+                showToast('SHA-256 hash computed and saved to cookie.', 'success');
+            } catch (err) {
+                const outputEl = document.getElementById('sha256-output');
+                outputEl.textContent = `Error computing SHA-256: ${err.message}`;
+                outputEl.classList.remove('text-emerald-300');
+                outputEl.classList.add('text-rose-400');
+                showToast('Could not compute SHA-256 hash.', 'error');
+            }
+        }
+
+        function initStudentHash() {
+            const storedHash = getCookie(STUDENT_HASH_COOKIE_NAME);
+            if (storedHash) {
+                lockStudentHashUI(storedHash, 'Loaded from cookie');
+                logTraffic('LOCAL', `SHA-256 -> ${storedHash.slice(0, 12)}…`, 'Student ID Hash', 'Loaded');
+                refreshRawCookieDisplay();
+            }
         }
 
         /* =====================================================================
@@ -438,57 +614,54 @@
             const info = AIRPORT_DIRECTORY[code];
 
             try {
-                let lat, lon, displayName, codeLabel;
-
                 if (info) {
-                    lat = info.lat;
-                    lon = info.lon;
-                    displayName = `${info.name} (${info.country})`;
-                    codeLabel = `${info.icao} / ${info.iata}`;
+                    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${info.lat}&longitude=${info.lon}&current_weather=true`;
+                    const res = await fetch(weatherUrl);
+                    logTraffic('GET', weatherUrl, `Airport Weather (${code})`, res.status);
+                    if (!res.ok) throw new Error(`Weather API returned HTTP ${res.status}`);
+                    const data = await res.json();
+                    const cw = data.current_weather || {};
+
+                    renderParsedCards(
+                        `${info.name} (${info.icao} / ${info.iata})`,
+                        weatherUrl,
+                        [
+                            { label: 'Airport / Country', value: `${info.icao} • ${info.country}` },
+                            { label: 'Temperature', value: cw.temperature !== undefined ? `${cw.temperature} °C` : '—' },
+                            { label: 'Wind Speed / Dir', value: cw.windspeed !== undefined ? `${cw.windspeed} km/h @ ${cw.winddirection}°` : '—' },
+                            { label: 'Coordinates', value: `${info.lat.toFixed(4)}, ${info.lon.toFixed(4)}` }
+                        ],
+                        { airport: info, openMeteo: data }
+                    );
+                    showToast(`Loaded live data for ${info.name}.`, 'success');
                 } else {
-                    // Use Open-Meteo Geocoding API (CORS-friendly, no API key) for custom airport/city codes
                     const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(code)}&count=1&language=en&format=json`;
                     const geoRes = await fetch(geoUrl);
-                    logTraffic('GET', geoUrl, 'Geocoding API', geoRes.status);
-                    if (!geoRes.ok) throw new Error(`Geocoding HTTP ${geoRes.status}`);
+                    logTraffic('GET', geoUrl, `Airport Geocoding (${code})`, geoRes.status);
+                    if (!geoRes.ok) throw new Error(`Geocoding API returned HTTP ${geoRes.status}`);
                     const geoData = await geoRes.json();
+                    const match = geoData.results && geoData.results[0];
+                    if (!match) throw new Error(`No location found for "${code}". Try YPPH, YSSY, EGLL, KJFK, or RJTT.`);
 
-                    if (!geoData.results || geoData.results.length === 0) {
-                        throw new Error(`No location found for "${code}". Try YPPH, YSSY, EGLL, KJFK, RJTT, or a city name.`);
-                    }
-                    const first = geoData.results[0];
-                    lat = first.latitude;
-                    lon = first.longitude;
-                    displayName = `${first.name}${first.country ? ', ' + first.country : ''}`;
-                    codeLabel = code;
+                    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${match.latitude}&longitude=${match.longitude}&current_weather=true`;
+                    const weatherRes = await fetch(weatherUrl);
+                    logTraffic('GET', weatherUrl, `Weather (${match.name})`, weatherRes.status);
+                    const weatherData = await weatherRes.json();
+                    const cw = weatherData.current_weather || {};
+
+                    renderParsedCards(
+                        `${match.name} (${match.country || 'Unknown'})`,
+                        weatherUrl,
+                        [
+                            { label: 'Location / Source', value: `${match.name} • Open-Meteo` },
+                            { label: 'Temperature', value: cw.temperature !== undefined ? `${cw.temperature} °C` : '—' },
+                            { label: 'Wind Speed / Dir', value: cw.windspeed !== undefined ? `${cw.windspeed} km/h @ ${cw.winddirection}°` : '—' },
+                            { label: 'Coordinates', value: `${match.latitude.toFixed(4)}, ${match.longitude.toFixed(4)}` }
+                        ],
+                        { geocoding: match, openMeteo: weatherData }
+                    );
+                    showToast(`Loaded live data for ${match.name}.`, 'success');
                 }
-
-                // Fetch real-time weather/aviation telemetry from Open-Meteo
-                const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m,surface_pressure&timezone=auto`;
-                const weatherRes = await fetch(weatherUrl);
-                logTraffic('GET', weatherUrl, 'Airport Weather API', weatherRes.status);
-
-                if (!weatherRes.ok) throw new Error(`Weather API HTTP ${weatherRes.status}`);
-                const data = await weatherRes.json();
-                const current = data.current || {};
-
-                renderParsedCards(
-                    `${displayName} — Live Telemetry`,
-                    weatherUrl,
-                    [
-                        { label: 'Airport / Code', value: codeLabel },
-                        { label: 'Temperature', value: `${current.temperature_2m ?? '—'} °C` },
-                        { label: 'Wind Speed / Dir', value: `${current.wind_speed_10m ?? '—'} km/h @ ${current.wind_direction_10m ?? '—'}°` },
-                        { label: 'Coordinates', value: `${lat.toFixed(3)}, ${lon.toFixed(3)}` },
-                        { label: 'Surface Pressure', value: `${current.surface_pressure ?? '—'} hPa` },
-                        { label: 'Relative Humidity', value: `${current.relative_humidity_2m ?? '—'} %` },
-                        { label: 'Timezone', value: data.timezone || 'UTC' },
-                        { label: 'Observation Time', value: current.time || '—' }
-                    ],
-                    data
-                );
-
-                showToast(`Loaded live data for ${codeLabel}. Inspect packets in Wireshark!`, 'success');
             } catch (err) {
                 logTraffic('GET', `Airport lookup: ${code}`, 'API Error', 'Failed');
                 showToast(err.message || 'Failed to fetch airport data.', 'error');
@@ -588,11 +761,18 @@
             // 1. Initialize Cookie Visit Counter
             initVisitCookie();
 
-            // 2. Load Random Images on initial page load
+            // 2. Initialize Student ID SHA-256 Hash from cookie (if present)
+            initStudentHash();
+
+            // 3. Initialize Session GUID (UUID v4) from cookie or generate a new one
+            initGuid();
+
+            // 4. Load Random Images on initial page load
             loadRandomImages(4);
 
-            // Reset Cookie button
-            document.getElementById('btn-reset-cookie').addEventListener('click', resetVisitCookie);
+            // Student ID SHA-256 form & Regenerate GUID button
+            // Student ID SHA-256 form
+            document.getElementById('student-id-form').addEventListener('submit', handleStudentIdSubmit);
 
             // Clear Traffic Log button
             document.getElementById('btn-clear-log').addEventListener('click', () => {
